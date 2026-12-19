@@ -1,4 +1,4 @@
-﻿const mages = [
+const mages = [
   { type: 'Anti-magic', name: 'Asta', detail: 'Turns magic aside with anti-magic swords. Asta himself has no mana.', style: 'asta', clip: 'LZI2S2akWcc', clipTitle: 'Black Clover Official SimulDub Clip: Teamwork' },
   { type: 'Wind Magic', name: 'Yuno', detail: 'A calm, gifted wind mage and a rival who pushes Asta forward.', style: 'yuno', clip: 'LZI2S2akWcc', clipTitle: 'Black Clover Official SimulDub Clip: Teamwork' },
   { type: 'Fire Magic', name: 'Fuegoleon Vermillion', detail: 'A disciplined captain whose fire magic carries immense power.', style: 'fire', clip: 'QYrLFIOGOUI', clipTitle: 'There Is Not Any Shame in Being Weak: English Dub' },
@@ -12,29 +12,27 @@
 
 const grid = document.querySelector('#mage-grid');
 grid.innerHTML = mages.map((mage, index) => `
-  <article class="mage-card" data-mage-index="${index}" role="button" tabindex="0" aria-label="Show block character for ${mage.name}">
+  <article class="mage-card" data-mage-index="${index}" role="button" tabindex="0" aria-pressed="false" aria-label="Show block character for ${mage.name}">
     <span class="element">${mage.type}</span>
     <h3>${mage.name}</h3>
     <p>${mage.detail}</p>
   </article>
 `).join('');
 
+function clearMage(card) {
+  card.classList.remove('is-selected');
+  card.querySelector('.card-sprite')?.remove();
+  card.querySelector('.card-voice')?.remove();
+  card.setAttribute('aria-pressed', 'false');
+}
+
 function selectMage(card) {
   if (card.classList.contains('is-selected')) {
-    card.classList.remove('is-selected');
-    card.querySelector('.card-sprite')?.remove();
-    card.querySelector('.card-voice')?.remove();
-    card.setAttribute('aria-pressed', 'false');
+    clearMage(card);
     return;
   }
 
-  grid.querySelectorAll('.mage-card').forEach((mageCard) => {
-    mageCard.classList.remove('is-selected');
-    mageCard.querySelector('.card-sprite')?.remove();
-    mageCard.querySelector('.card-voice')?.remove();
-    mageCard.setAttribute('aria-pressed', 'false');
-  });
-
+  grid.querySelectorAll('.mage-card').forEach(clearMage);
   const mage = mages[Number(card.dataset.mageIndex)];
   card.classList.add('is-selected');
   card.setAttribute('aria-pressed', 'true');
@@ -48,11 +46,8 @@ function selectMage(card) {
     </div>
     <div class="card-voice">
       ${mage.clip
-        ? `<p class="voice-label">OFFICIAL ENGLISH DUB CLIP · CRUNCHYROLL DUBS</p>
-           <a class="voice-link" href="https://www.youtube.com/watch?v=${mage.clip}" target="_blank" rel="noreferrer">PLAY: ${mage.clipTitle} ↗</a>`
-        : `<p class="voice-label">NO VERIFIED OFFICIAL ENGLISH-DUB CLIP FOUND FOR THIS MAGE</p>
-           <p class="voice-note">Browse community-uploaded sounds on the Black Clover soundboard. These are third-party uploads, not verified official dub recordings.</p>
-           <a class="voice-link" href="https://www.myinstants.com/en/search/?name=${encodeURIComponent(mage.name + ' Black Clover')}" target="_blank" rel="noreferrer">Search ${mage.name} sounds ↗</a>`}
+        ? `<p class="voice-label">OFFICIAL ENGLISH DUB CLIP · CRUNCHYROLL DUBS</p><a class="voice-link" href="https://www.youtube.com/watch?v=${mage.clip}" target="_blank" rel="noreferrer">PLAY: ${mage.clipTitle} ↗</a>`
+        : `<p class="voice-label">NO VERIFIED OFFICIAL ENGLISH-DUB CLIP FOUND FOR THIS MAGE</p><p class="voice-note">Browse community-uploaded sounds. These are third-party uploads, not verified official dub recordings.</p><a class="voice-link" href="https://www.myinstants.com/en/search/?name=${encodeURIComponent(mage.name + ' Black Clover')}" target="_blank" rel="noreferrer">Search ${mage.name} sounds ↗</a>`}
     </div>
   `);
 }
@@ -65,6 +60,7 @@ grid.addEventListener('click', (event) => {
 
 grid.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' && event.key !== ' ') return;
+  if (event.target.closest('a, button')) return;
   const card = event.target.closest('.mage-card');
   if (card) {
     event.preventDefault();
@@ -72,67 +68,91 @@ grid.addEventListener('keydown', (event) => {
   }
 });
 
-const quotes = [
-  { text: '“My magic is never giving up!”', credit: 'Asta · Anti-magic' },
-  { text: '“I am going to become the Wizard King!”', credit: 'Asta · Anti-magic' },
-  { text: '“Surpass your limits. Right here. Right now.”', credit: 'Yami · Dark Magic' },
-  { text: '“I will become the Wizard King.”', credit: 'Yuno · Wind Magic' }
-];
-let quoteIndex = 0;
-const quoteText = document.querySelector('#quote-text');
-const quoteCredit = document.querySelector('#quote-credit');
-const audioStatus = document.querySelector('#audio-status');
-const speakButton = document.querySelector('#speak-button');
-let googleVoiceRequestPending = false;
-
-function playQuoteWithGoogleVoice() {
-  if (!('speechSynthesis' in window)) {
-    audioStatus.textContent = 'Speech playback is unavailable in this browser.';
-    return;
+const grimoireMeta = {
+  3: {
+    image: 'images/grimoire-3-leaf.jpg',
+    alt: 'Gold and bronze three-leaf clover grimoire cover',
+    badge: 'COMMON · 3 LEAVES',
+    rarity: 'THE TOWER HAS CHOSEN',
+    meaning: 'Faith, Hope & Love'
+  },
+  4: {
+    image: 'images/grimoire-4-leaf.jpg',
+    alt: 'Green and gold four-leaf clover grimoire cover',
+    badge: 'RARE · 4 LEAVES',
+    rarity: 'A RARE SELECTION',
+    meaning: 'Faith, Hope, Love & Good Luck'
+  },
+  5: {
+    image: 'images/grimoire-5-leaf.jpg',
+    alt: 'Dark weathered five-leaf clover grimoire cover',
+    badge: 'LEGENDARY · 5 LEAVES',
+    rarity: 'AN OMEN AWAKENS',
+    meaning: 'Within the fifth leaf resides a devil'
   }
+};
 
-  const voices = window.speechSynthesis.getVoices();
-  if (voices.length === 0) {
-    googleVoiceRequestPending = true;
-    audioStatus.textContent = 'Loading available voices…';
-    return;
-  }
+const grimoirePools = {
+  3: [
+    { attribute: 'Fire Magic', previous: 'Fuegoleon Vermillion' },
+    { attribute: 'Water Magic', previous: 'Noelle Silva' },
+    { attribute: 'Dark Magic', previous: 'Yami Sukehiro' },
+    { attribute: 'Spatial Magic', previous: 'Finral Roulacase' },
+    { attribute: 'Steel Magic', previous: 'Jack the Ripper' },
+    { attribute: 'Dream Magic', previous: 'Dorothy Unsworth' }
+  ],
+  4: [
+    { attribute: 'Wind Magic', previous: 'Yuno' },
+    { attribute: 'Light Magic', previous: 'Patolli' },
+    { attribute: 'Light Magic', previous: 'Lumiere Silvamillion Clover' }
+  ],
+  5: [
+    { attribute: 'Anti-magic', previous: 'Licht' }
+  ]
+};
 
-  const googleVoice = voices.find((voice) => /google/i.test(voice.name) && /^en[-_]/i.test(voice.lang));
-  if (!googleVoice) {
-    audioStatus.textContent = 'No Google English voice is available in this browser. Try Chrome with an English Google voice installed.';
-    return;
-  }
-
-  window.speechSynthesis.cancel();
-  const spokenLine = new SpeechSynthesisUtterance(quoteText.textContent.replace(/[“”]/g, ''));
-  spokenLine.voice = googleVoice;
-  spokenLine.lang = googleVoice.lang;
-  spokenLine.onstart = () => {
-    audioStatus.textContent = `Playing with ${googleVoice.name} (Google text-to-speech).`;
-  };
-  spokenLine.onerror = () => {
-    audioStatus.textContent = 'The Google voice could not play this quote.';
-  };
-  window.speechSynthesis.speak(spokenLine);
+function chooseLeafCount() {
+  const roll = Math.random();
+  if (roll < 0.78) return 3;
+  if (roll < 0.96) return 4;
+  return 5;
 }
 
-if ('speechSynthesis' in window) {
-  window.speechSynthesis.addEventListener('voiceschanged', () => {
-    if (googleVoiceRequestPending) {
-      googleVoiceRequestPending = false;
-      playQuoteWithGoogleVoice();
-    }
-  });
-}
+const grimoireForm = document.querySelector('#grimoire-form');
+const nameInput = document.querySelector('#holder-name');
+const revealBtn = document.querySelector('#reveal-btn');
+const resultBox = document.querySelector('#grimoire-result');
+const grimoireImage = document.querySelector('#grimoire-image');
 
-speakButton.addEventListener('click', playQuoteWithGoogleVoice);
+grimoireForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const holderName = nameInput.value.trim();
+  if (!holderName) {
+    nameInput.focus();
+    return;
+  }
 
-document.querySelector('#next-button').addEventListener('click', () => {
-  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-  quoteIndex = (quoteIndex + 1) % quotes.length;
-  quoteText.textContent = quotes[quoteIndex].text;
-  quoteCredit.textContent = quotes[quoteIndex].credit;
-  audioStatus.textContent = 'Quote changed. Press Play quote to hear it.';
+  const leafCount = chooseLeafCount();
+  const meta = grimoireMeta[leafCount];
+  const choices = grimoirePools[leafCount];
+  const previousBearer = choices[Math.floor(Math.random() * choices.length)];
+
+  grimoireImage.src = meta.image;
+  grimoireImage.alt = meta.alt;
+
+  document.querySelector('#leaf-count').textContent = meta.badge;
+  document.querySelector('#result-rarity').textContent = meta.rarity;
+  document.querySelector('#result-name').textContent = holderName;
+  document.querySelector('#result-leaves').textContent = `${leafCount}-leaf grimoire`;
+  document.querySelector('#result-attribute').textContent = previousBearer.attribute;
+  document.querySelector('#result-previous').textContent = previousBearer.previous;
+  document.querySelector('#result-meaning').textContent = meta.meaning;
+
+  resultBox.dataset.leaves = String(leafCount);
+  resultBox.hidden = false;
+  resultBox.classList.remove('reveal');
+  void resultBox.offsetWidth;
+  resultBox.classList.add('reveal');
+
+  revealBtn.innerHTML = 'DRAW AGAIN <span aria-hidden="true">↻</span>';
 });
-
